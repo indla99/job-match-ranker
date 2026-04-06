@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Match Ranker</title>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d27;
+            --surface-2: #242836;
+            --surface-3: #2e3345;
+            --border: #353a4a;
+            --text: #e1e4ed;
+            --text-dim: #8b90a0;
+            --text-muted: #5c6175;
+            --accent: #7c6aef;
+            --accent-glow: rgba(124, 106, 239, 0.15);
+            --green: #34d399;
+            --green-dim: rgba(52, 211, 153, 0.12);
+            --yellow: #fbbf24;
+            --yellow-dim: rgba(251, 191, 36, 0.12);
+            --red: #f87171;
+            --red-dim: rgba(248, 113, 113, 0.12);
+            --radius: 10px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 880px;
+            margin: 0 auto;
+            padding: 3rem 1.5rem;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        .header h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            background: linear-gradient(135deg, #7c6aef, #a78bfa, #c4b5fd);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header p {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+            margin-top: 0.4rem;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.75rem;
+            margin-bottom: 1.25rem;
+        }
+
+        label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-dim);
+            margin-bottom: 0.5rem;
+        }
+
+        textarea, input[type="text"] {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        textarea {
+            min-height: 140px;
+            resize: vertical;
+        }
+        textarea:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+        textarea::placeholder, input[type="text"]::placeholder { color: var(--text-muted); }
+
+        .field-group { margin-top: 1.5rem; }
+
+        /* Input mode tabs */
+        .input-tabs {
+            display: flex;
+            gap: 0;
+            margin-bottom: 1rem;
+            background: var(--surface-2);
+            border-radius: 8px;
+            padding: 3px;
+        }
+        .input-tab {
+            flex: 1;
+            padding: 0.5rem 1rem;
+            text-align: center;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+            border: none;
+            background: none;
+            font-family: inherit;
+        }
+        .input-tab.active {
+            background: var(--accent);
+            color: #fff;
+        }
+        .input-tab:not(.active):hover {
+            color: var(--text);
+        }
+        .jd-panel { display: none; }
+        .jd-panel.active { display: block; }
+
+        .upload-zone {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem 1.25rem;
+            background: var(--surface-2);
+            border: 1px dashed var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .upload-zone:hover {
+            border-color: var(--accent);
+            background: var(--surface-3);
+        }
+        .upload-zone.has-file {
+            border-color: var(--green);
+            border-style: solid;
+        }
+        .upload-zone input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .upload-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: var(--surface-3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .upload-icon svg { width: 18px; height: 18px; stroke: var(--text-dim); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .upload-zone.has-file .upload-icon svg { stroke: var(--green); }
+        .upload-text { font-size: 0.875rem; color: var(--text-dim); }
+        .upload-text strong { color: var(--text); font-weight: 500; }
+        .upload-zone.has-file .upload-text { color: var(--green); }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin: 1rem 0;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            width: 100%;
+            padding: 0.875rem 2rem;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s, transform 0.1s;
+            margin-top: 1.5rem;
+        }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn:active { transform: translateY(0); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+        /* Progress tracker */
+        .progress-panel {
+            display: none;
+        }
+        .progress-panel.active {
+            display: block;
+        }
+        .progress-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+        }
+        .progress-spinner {
+            width: 20px;
+            height: 20px;
+            border: 2.5px solid var(--surface-3);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            flex-shrink: 0;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .progress-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+        .progress-steps {
+            list-style: none;
+            padding: 0;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .progress-step {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.4rem 0;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .step-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+            flex-shrink: 0;
+        }
+        .step-dot.done {
+            background: var(--green);
+        }
+        .progress-step:last-child .step-dot {
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent-glow);
+        }
+        .progress-step:not(:last-child) {
+            color: var(--text-muted);
+        }
+        .progress-step:not(:last-child) .step-dot {
+            background: var(--green);
+        }
+        .progress-elapsed {
+            margin-top: 0.75rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(120%);
+            background: #dc2626;
+            color: #fff;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            transition: transform 0.3s ease;
+            z-index: 100;
+            max-width: 90vw;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        .results { display: none; }
+
+        .score-hero {
+            text-align: center;
+            padding: 2.5rem 1.5rem;
+        }
+        .score-ring {
+            position: relative;
+            width: 140px;
+            height: 140px;
+            margin: 0 auto 1.25rem;
+        }
+        .score-ring svg { width: 140px; height: 140px; transform: rotate(-90deg); }
+        .score-ring .track { fill: none; stroke: var(--surface-3); stroke-width: 8; }
+        .score-ring .fill { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+        .score-ring .fill.high { stroke: var(--green); }
+        .score-ring .fill.medium { stroke: var(--yellow); }
+        .score-ring .fill.low { stroke: var(--red); }
+        .score-number {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.75rem;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+        }
+        .score-number.high { color: var(--green); }
+        .score-number.medium { color: var(--yellow); }
+        .score-number.low { color: var(--red); }
+        .score-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-muted);
+            margin-bottom: 0.75rem;
+        }
+        .score-summary {
+            color: var(--text-dim);
+            font-size: 0.95rem;
+            max-width: 560px;
+            margin: 0 auto;
+            line-height: 1.7;
+        }
+
+        .section-title {
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-dim);
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .req {
+            display: flex;
+            gap: 0.75rem;
+            padding: 0.875rem 1rem;
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            transition: background 0.15s;
+        }
+        .req:hover { background: var(--surface-2); }
+
+        .req-status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            margin-top: 0.45rem;
+        }
+        .req-status-dot.met { background: var(--green); box-shadow: 0 0 8px var(--green-dim); }
+        .req-status-dot.partial { background: var(--yellow); box-shadow: 0 0 8px var(--yellow-dim); }
+        .req-status-dot.missing { background: var(--red); box-shadow: 0 0 8px var(--red-dim); }
+
+        .req-body { flex: 1; min-width: 0; }
+        .req-top {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .req-text { font-size: 0.9rem; font-weight: 500; }
+        .req-badge {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+        }
+        .req-badge.must_have { background: var(--red-dim); color: var(--red); }
+        .req-badge.nice_to_have { background: rgba(124,106,239,0.15); color: #a78bfa; }
+
+        .req-status-label {
+            margin-left: auto;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .req-status-label.met { color: var(--green); }
+        .req-status-label.partial { color: var(--yellow); }
+        .req-status-label.missing { color: var(--red); }
+
+        .req-meta {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 0.3rem;
+            line-height: 1.5;
+        }
+        .req-confidence {
+            display: inline-block;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            background: var(--surface-3);
+            padding: 0.1rem 0.4rem;
+            border-radius: 3px;
+            margin-right: 0.5rem;
+        }
+        .req-suggestion {
+            display: block;
+            margin-top: 0.35rem;
+            color: var(--accent);
+            font-size: 0.8rem;
+        }
+
+        .tag-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .tag {
+            padding: 0.35rem 0.85rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+        .tag.gap { background: var(--red-dim); color: var(--red); }
+        .tag.strength { background: var(--green-dim); color: var(--green); }
+        .empty-state { color: var(--text-muted); font-size: 0.85rem; font-style: italic; }
+
+        .suggestion-list { list-style: none; padding: 0; }
+        .suggestion-list li {
+            position: relative;
+            padding: 0.5rem 0 0.5rem 1.25rem;
+            font-size: 0.875rem;
+            color: var(--text-dim);
+            border-bottom: 1px solid var(--border);
+        }
+        .suggestion-list li:last-child { border-bottom: none; }
+        .suggestion-list li::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0.85rem;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+        }
+
+        .rewrite-card {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 0.75rem;
+        }
+        .rewrite-compare {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+        @media (max-width: 640px) {
+            .rewrite-compare { grid-template-columns: 1fr; }
+        }
+        .rewrite-side {
+            padding: 1rem 1.25rem;
+        }
+        .rewrite-side:first-child {
+            border-right: 1px solid var(--border);
+        }
+        @media (max-width: 640px) {
+            .rewrite-side:first-child {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+        }
+        .rewrite-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.5rem;
+        }
+        .rewrite-label.before { color: var(--red); }
+        .rewrite-label.after { color: var(--green); }
+        .rewrite-content {
+            font-size: 0.85rem;
+            line-height: 1.6;
+        }
+        .rewrite-content.before {
+            color: var(--text-muted);
+            text-decoration: line-through;
+            text-decoration-color: var(--text-muted);
+        }
+        .rewrite-content.after { color: var(--text); }
+        .rewrite-content.new-line { color: var(--text-muted); font-style: italic; }
+        .rewrite-reason {
+            padding: 0.65rem 1.25rem;
+            background: var(--surface-3);
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            border-top: 1px solid var(--border);
+        }
+
+        .history-card { padding: 0; overflow: hidden; }
+        .history-card .section-title { padding: 1.25rem 1.5rem 0.75rem; margin-bottom: 0; border-bottom: none; }
+        .history-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.875rem 1.5rem;
+            border-top: 1px solid var(--border);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .history-item:hover { background: var(--surface-2); }
+        .history-score {
+            font-size: 1.1rem;
+            font-weight: 700;
+            min-width: 36px;
+            text-align: center;
+        }
+        .history-score.high { color: var(--green); }
+        .history-score.medium { color: var(--yellow); }
+        .history-score.low { color: var(--red); }
+        .history-info { flex: 1; min-width: 0; }
+        .history-summary {
+            font-size: 0.85rem;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .history-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.15rem;
+        }
+        .history-delete {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 0.35rem;
+            border-radius: 6px;
+            transition: color 0.15s, background 0.15s;
+            font-size: 1rem;
+            line-height: 1;
+        }
+        .history-delete:hover { color: var(--red); background: var(--red-dim); }
+
+        /* Top-level mode tabs */
+        .mode-tabs {
+            display: flex;
+            gap: 0;
+            margin-bottom: 2rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 4px;
+        }
+        .mode-tab {
+            flex: 1;
+            padding: 0.7rem 1rem;
+            text-align: center;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.2s;
+            border: none;
+            background: none;
+            font-family: inherit;
+        }
+        .mode-tab.active {
+            background: var(--accent);
+            color: #fff;
+        }
+        .mode-tab:not(.active):hover {
+            color: var(--text);
+            background: var(--surface-2);
+        }
+        .mode-panel { display: none; }
+        .mode-panel.active { display: block; }
+
+        /* Compare jobs UI */
+        .job-slot {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 0.75rem;
+            position: relative;
+        }
+        .job-slot-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+        .job-slot-number {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--accent);
+            background: var(--accent-glow);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .job-slot-header input {
+            flex: 1;
+        }
+        .job-slot-remove {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 1.2rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 6px;
+            transition: color 0.15s, background 0.15s;
+            line-height: 1;
+        }
+        .job-slot-remove:hover { color: var(--red); background: var(--red-dim); }
+        .job-slot .input-tabs { margin-bottom: 0.5rem; }
+
+        .add-job-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            width: 100%;
+            padding: 0.65rem;
+            background: none;
+            border: 1px dashed var(--border);
+            border-radius: 8px;
+            color: var(--text-dim);
+            font-family: inherit;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: border-color 0.2s, color 0.2s;
+        }
+        .add-job-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* Compare results */
+        .compare-results { display: none; }
+        .compare-rank-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1.25rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .compare-rank-card:last-child { border-bottom: none; }
+        .compare-rank {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--text-muted);
+            min-width: 28px;
+            text-align: center;
+        }
+        .compare-rank-card:first-child .compare-rank { color: var(--accent); }
+        .compare-score-badge {
+            font-size: 1.3rem;
+            font-weight: 800;
+            min-width: 48px;
+            text-align: center;
+        }
+        .compare-job-info { flex: 1; min-width: 0; }
+        .compare-job-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+        .compare-job-title a {
+            color: var(--text);
+            text-decoration: none;
+        }
+        .compare-job-title a:hover { color: var(--accent); }
+        .compare-job-summary {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-bottom: 0.5rem;
+            line-height: 1.5;
+        }
+        .compare-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+        .compare-error {
+            color: var(--red);
+            font-size: 0.8rem;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Job Match Ranker</h1>
+            <p>Upload your resume and provide a job posting to get a detailed match analysis</p>
+        </div>
+
+        <div class="mode-tabs">
+            <button class="mode-tab active" onclick="switchMode('single')">Single Analysis</button>
+            <button class="mode-tab" onclick="switchMode('compare')">Compare Multiple JDs</button>
+        </div>
+
+        <!-- Single Analysis Panel -->
+        <div class="mode-panel active" id="mode-single">
+
+        <div class="card">
+            <label>Job Description</label>
+            <div class="input-tabs">
+                <button class="input-tab active" onclick="switchJdTab('url')">Paste URL</button>
+                <button class="input-tab" onclick="switchJdTab('text')">Paste Text</button>
+            </div>
+            <div class="jd-panel active" id="jd-url-panel">
+                <input type="text" id="job-url" placeholder="https://www.linkedin.com/jobs/view/... or any job posting URL">
+            </div>
+            <div class="jd-panel" id="jd-text-panel">
+                <textarea id="jd" placeholder="Paste the full job description here..."></textarea>
+            </div>
+
+            <div class="field-group">
+                <label>Resume</label>
+                <div class="upload-zone" id="upload-zone">
+                    <div class="upload-icon">
+                        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </div>
+                    <div class="upload-text"><strong>Choose PDF</strong> or drag it here</div>
+                    <input type="file" id="resume-file" accept=".pdf">
+                </div>
+
+                <div class="divider">or paste text</div>
+
+                <textarea id="resume-text" placeholder="Paste your resume text here..." style="min-height:100px"></textarea>
+            </div>
+
+            <button class="btn" id="analyze-btn" onclick="analyze()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                Analyze Match
+            </button>
+        </div>
+
+        <div class="card progress-panel" id="progress-panel">
+            <div class="progress-header">
+                <div class="progress-spinner"></div>
+                <div class="progress-title">Agent is working...</div>
+            </div>
+            <ul class="progress-steps" id="progress-steps"></ul>
+            <div class="progress-elapsed" id="progress-elapsed"></div>
+        </div>
+
+        <div class="results" id="results"></div>
+
+        <div class="card history-card" id="history-section" style="display:none">
+            <div class="section-title">Past Analyses</div>
+            <div id="history-list"></div>
+        </div>
+
+        </div><!-- end mode-single -->
+
+        <!-- Compare Multiple JDs Panel -->
+        <div class="mode-panel" id="mode-compare">
+
+        <div class="card">
+            <label>Resume (used for all comparisons)</label>
+            <div class="upload-zone" id="compare-upload-zone">
+                <div class="upload-icon">
+                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </div>
+                <div class="upload-text"><strong>Choose PDF</strong> or drag it here</div>
+                <input type="file" id="compare-resume-file" accept=".pdf">
+            </div>
+            <div class="divider">or paste text</div>
+            <textarea id="compare-resume-text" placeholder="Paste your resume text here..." style="min-height:100px"></textarea>
+        </div>
+
+        <div class="card">
+            <label>Job Descriptions</label>
+            <div id="job-slots"></div>
+            <button class="add-job-btn" onclick="addJobSlot()">+ Add Another Job</button>
+
+            <button class="btn" id="compare-btn" onclick="runCompare()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+                Compare All Jobs
+            </button>
+        </div>
+
+        <div class="card progress-panel" id="compare-progress-panel">
+            <div class="progress-header">
+                <div class="progress-spinner"></div>
+                <div class="progress-title">Comparing jobs...</div>
+            </div>
+            <ul class="progress-steps" id="compare-progress-steps"></ul>
+            <div class="progress-elapsed" id="compare-progress-elapsed"></div>
+        </div>
+
+        <div class="compare-results" id="compare-results"></div>
+
+        <div class="card history-card" id="compare-history-section" style="display:none">
+            <div class="section-title">Past Comparisons</div>
+            <div id="compare-history-list"></div>
+        </div>
+
+        </div><!-- end mode-compare -->
+
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let activeJdTab = 'url';
+        let timerInterval = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadHistory();
+
+            const fileInput = document.getElementById('resume-file');
+            const zone = document.getElementById('upload-zone');
+
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files.length) {
+                    zone.classList.add('has-file');
+                    zone.querySelector('.upload-text').innerHTML = '<strong>' + esc(fileInput.files[0].name) + '</strong>';
+                } else {
+                    zone.classList.remove('has-file');
+                    zone.querySelector('.upload-text').innerHTML = '<strong>Choose PDF</strong> or drag it here';
+                }
+            });
+
+            zone.addEventListener('dragover', e => { e.preventDefault(); zone.style.borderColor = 'var(--accent)'; });
+            zone.addEventListener('dragleave', () => { zone.style.borderColor = ''; });
+            zone.addEventListener('drop', e => {
+                e.preventDefault();
+                zone.style.borderColor = '';
+                if (e.dataTransfer.files.length) {
+                    fileInput.files = e.dataTransfer.files;
+                    fileInput.dispatchEvent(new Event('change'));
+                }
+            });
+        });
+
+        function switchJdTab(tab) {
+            activeJdTab = tab;
+            document.querySelectorAll('.input-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.jd-panel').forEach(p => p.classList.remove('active'));
+            if (tab === 'url') {
+                document.querySelectorAll('.input-tab')[0].classList.add('active');
+                document.getElementById('jd-url-panel').classList.add('active');
+            } else {
+                document.querySelectorAll('.input-tab')[1].classList.add('active');
+                document.getElementById('jd-text-panel').classList.add('active');
+            }
+        }
+
+        function esc(s) {
+            const d = document.createElement('div');
+            d.textContent = s;
+            return d.innerHTML;
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 4000);
+        }
+
+        function startTimer() {
+            const start = Date.now();
+            const el = document.getElementById('progress-elapsed');
+            timerInterval = setInterval(() => {
+                const s = Math.floor((Date.now() - start) / 1000);
+                el.textContent = `Elapsed: ${s}s`;
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function addProgressStep(text) {
+            const list = document.getElementById('progress-steps');
+            const li = document.createElement('li');
+            li.className = 'progress-step';
+            li.innerHTML = `<span class="step-dot"></span>${esc(text)}`;
+            list.appendChild(li);
+            list.scrollTop = list.scrollHeight;
+        }
+
+        async function analyze() {
+            const jobUrl = document.getElementById('job-url').value.trim();
+            const jdText = document.getElementById('jd').value.trim();
+            const resumeText = document.getElementById('resume-text').value;
+            const resumeFile = document.getElementById('resume-file').files[0];
+
+            const hasJd = activeJdTab === 'url' ? jobUrl : jdText;
+            if (!hasJd) {
+                showToast(activeJdTab === 'url' ? 'Please enter a job URL.' : 'Please enter a job description.');
+                return;
+            }
+            if (!resumeText.trim() && !resumeFile) {
+                showToast('Please provide a resume (PDF or text).');
+                return;
+            }
+
+            const form = new FormData();
+            if (activeJdTab === 'url') {
+                form.append('job_url', jobUrl);
+            } else {
+                form.append('job_description', jdText);
+            }
+            if (resumeFile) form.append('resume_file', resumeFile);
+            else form.append('resume_text', resumeText);
+
+            const btn = document.getElementById('analyze-btn');
+            btn.disabled = true;
+
+            const progressPanel = document.getElementById('progress-panel');
+            const stepsList = document.getElementById('progress-steps');
+            stepsList.innerHTML = '';
+            progressPanel.classList.add('active');
+            document.getElementById('results').style.display = 'none';
+            startTimer();
+
+            if (activeJdTab === 'url') {
+                addProgressStep('Fetching job posting from URL...');
+            }
+
+            try {
+                const res = await fetch('/analyze/stream', { method: 'POST', body: form });
+
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || `Request failed (${res.status})`);
+                }
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                let gotResult = false;
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) {
+                        // Process any remaining data in buffer
+                        if (buffer.trim()) {
+                            buffer += '\n';
+                        }
+                    } else {
+                        buffer += decoder.decode(value, { stream: true });
+                    }
+
+                    const lines = buffer.split('\n');
+                    buffer = done ? '' : lines.pop();
+
+                    for (const line of lines) {
+                        if (!line.startsWith('data: ')) continue;
+                        const jsonStr = line.slice(6).trim();
+                        if (!jsonStr) continue;
+
+                        try {
+                            const event = JSON.parse(jsonStr);
+                            if (event.type === 'progress') {
+                                addProgressStep(event.step);
+                            } else if (event.type === 'result') {
+                                gotResult = true;
+                                stopTimer();
+                                progressPanel.classList.remove('active');
+                                renderResults(event.data);
+                                loadHistory();
+                            } else if (event.type === 'error') {
+                                throw new Error(event.message);
+                            }
+                        } catch (parseErr) {
+                            if (parseErr.message && !parseErr.message.includes('JSON')) {
+                                throw parseErr;
+                            }
+                        }
+                    }
+
+                    if (done) break;
+                }
+
+                if (!gotResult) {
+                    throw new Error('Analysis completed but no result was returned. Please try again.');
+                }
+            } catch (e) {
+                showToast(e.message);
+                stopTimer();
+                progressPanel.classList.remove('active');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function scoreClass(score) {
+            return score >= 70 ? 'high' : score >= 40 ? 'medium' : 'low';
+        }
+
+        function renderResults(data) {
+            const r = document.getElementById('results');
+            const cls = scoreClass(data.overall_score);
+            const circumference = 2 * Math.PI * 58;
+            const offset = circumference - (data.overall_score / 100) * circumference;
+
+            r.innerHTML = `
+                <div class="card score-hero">
+                    <div class="score-ring">
+                        <svg viewBox="0 0 140 140">
+                            <circle class="track" cx="70" cy="70" r="58"/>
+                            <circle class="fill ${cls}" cx="70" cy="70" r="58"
+                                stroke-dasharray="${circumference}"
+                                stroke-dashoffset="${offset}"/>
+                        </svg>
+                        <div class="score-number ${cls}">${data.overall_score}</div>
+                    </div>
+                    <div class="score-label">Match Score</div>
+                    <div class="score-summary">${esc(data.summary)}</div>
+                </div>
+
+                <div class="card">
+                    <div class="section-title">Requirements Breakdown</div>
+                    ${data.requirements.map(req => `
+                        <div class="req">
+                            <div class="req-status-dot ${req.status}"></div>
+                            <div class="req-body">
+                                <div class="req-top">
+                                    <span class="req-text">${esc(req.requirement)}</span>
+                                    <span class="req-badge ${req.category}">${req.category === 'must_have' ? 'Required' : 'Nice to have'}</span>
+                                    <span class="req-status-label ${req.status}">${req.status}</span>
+                                </div>
+                                <div class="req-meta">
+                                    <span class="req-confidence">${Math.round(req.confidence * 100)}%</span>
+                                    ${req.evidence ? esc(req.evidence) : ''}
+                                    ${req.suggestion ? `<span class="req-suggestion">${esc(req.suggestion)}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div class="card" style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem;">
+                    <div>
+                        <div class="section-title">Skill Gaps</div>
+                        <div class="tag-row">
+                            ${data.skill_gaps.length
+                                ? data.skill_gaps.map(s => `<span class="tag gap">${esc(s)}</span>`).join('')
+                                : '<span class="empty-state">No gaps identified</span>'}
+                        </div>
+                    </div>
+                    <div>
+                        <div class="section-title">Strengths</div>
+                        <div class="tag-row">
+                            ${data.strengths.length
+                                ? data.strengths.map(s => `<span class="tag strength">${esc(s)}</span>`).join('')
+                                : '<span class="empty-state">None identified</span>'}
+                        </div>
+                    </div>
+                </div>
+
+                ${data.resume_suggestions.length ? `
+                <div class="card">
+                    <div class="section-title">Resume Suggestions</div>
+                    <ul class="suggestion-list">
+                        ${data.resume_suggestions.map(s => `<li>${esc(s)}</li>`).join('')}
+                    </ul>
+                </div>` : ''}
+
+                ${data.rewrite_suggestions.length ? `
+                <div class="card">
+                    <div class="section-title">Rewrite Suggestions</div>
+                    ${data.rewrite_suggestions.map(rw => `
+                        <div class="rewrite-card">
+                            <div class="rewrite-compare">
+                                <div class="rewrite-side">
+                                    <div class="rewrite-label before">Original</div>
+                                    <div class="rewrite-content ${rw.original_line ? 'before' : 'new-line'}">
+                                        ${rw.original_line ? esc(rw.original_line) : 'New line (not in current resume)'}
+                                    </div>
+                                </div>
+                                <div class="rewrite-side">
+                                    <div class="rewrite-label after">Suggested</div>
+                                    <div class="rewrite-content after">${esc(rw.suggested_rewrite)}</div>
+                                </div>
+                            </div>
+                            <div class="rewrite-reason">${esc(rw.reason)}</div>
+                        </div>
+                    `).join('')}
+                </div>` : ''}
+            `;
+
+            r.style.display = 'block';
+            r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        async function loadHistory() {
+            try {
+                const res = await fetch('/analyses');
+                const items = await res.json();
+                const section = document.getElementById('history-section');
+                const list = document.getElementById('history-list');
+
+                if (!items.length) { section.style.display = 'none'; return; }
+
+                section.style.display = 'block';
+                list.innerHTML = items.map(item => {
+                    const cls = scoreClass(item.overall_score);
+                    return `
+                        <div class="history-item" onclick="loadAnalysis('${item.id}')">
+                            <div class="history-score ${cls}">${item.overall_score}</div>
+                            <div class="history-info">
+                                <div class="history-summary">${esc(item.summary)}</div>
+                                <div class="history-time">${new Date(item.timestamp).toLocaleString()}</div>
+                            </div>
+                            <button class="history-delete" onclick="event.stopPropagation(); deleteAnalysis('${item.id}')" title="Delete">&times;</button>
+                        </div>
+                    `;
+                }).join('');
+            } catch (e) {}
+        }
+
+        async function loadAnalysis(id) {
+            try {
+                const res = await fetch('/analyses/' + id);
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                renderResults(data);
+            } catch (e) {
+                showToast('Failed to load analysis');
+            }
+        }
+
+        async function deleteAnalysis(id) {
+            try {
+                await fetch('/analyses/' + id, { method: 'DELETE' });
+                loadHistory();
+                document.getElementById('results').style.display = 'none';
+            } catch (e) {}
+        }
+
+        /* ===== Mode switching ===== */
+        function switchMode(mode) {
+            document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+            if (mode === 'single') {
+                document.querySelectorAll('.mode-tab')[0].classList.add('active');
+                document.getElementById('mode-single').classList.add('active');
+            } else {
+                document.querySelectorAll('.mode-tab')[1].classList.add('active');
+                document.getElementById('mode-compare').classList.add('active');
+                if (!document.getElementById('job-slots').children.length) {
+                    addJobSlot();
+                    addJobSlot();
+                }
+                loadCompareHistory();
+            }
+        }
+
+        /* ===== Compare: file upload setup ===== */
+        (function setupCompareUpload() {
+            document.addEventListener('DOMContentLoaded', () => {
+                const fileInput = document.getElementById('compare-resume-file');
+                const zone = document.getElementById('compare-upload-zone');
+                fileInput.addEventListener('change', () => {
+                    if (fileInput.files.length) {
+                        zone.classList.add('has-file');
+                        zone.querySelector('.upload-text').innerHTML = '<strong>' + esc(fileInput.files[0].name) + '</strong>';
+                    } else {
+                        zone.classList.remove('has-file');
+                        zone.querySelector('.upload-text').innerHTML = '<strong>Choose PDF</strong> or drag it here';
+                    }
+                });
+                zone.addEventListener('dragover', e => { e.preventDefault(); zone.style.borderColor = 'var(--accent)'; });
+                zone.addEventListener('dragleave', () => { zone.style.borderColor = ''; });
+                zone.addEventListener('drop', e => {
+                    e.preventDefault();
+                    zone.style.borderColor = '';
+                    if (e.dataTransfer.files.length) {
+                        fileInput.files = e.dataTransfer.files;
+                        fileInput.dispatchEvent(new Event('change'));
+                    }
+                });
+            });
+        })();
+
+        /* ===== Compare: job slots ===== */
+        let jobSlotCounter = 0;
+
+        function addJobSlot() {
+            jobSlotCounter++;
+            const idx = jobSlotCounter;
+            const container = document.getElementById('job-slots');
+            const slot = document.createElement('div');
+            slot.className = 'job-slot';
+            slot.id = 'job-slot-' + idx;
+            slot.innerHTML = `
+                <div class="job-slot-header">
+                    <span class="job-slot-number">${container.children.length + 1}</span>
+                    <input type="text" id="job-title-${idx}" placeholder="Job title (e.g. Senior Python Developer at Google)">
+                    <button class="job-slot-remove" onclick="removeJobSlot(${idx})" title="Remove">&times;</button>
+                </div>
+                <div class="input-tabs">
+                    <button class="input-tab active" onclick="switchSlotTab(${idx}, 'url')">Paste URL</button>
+                    <button class="input-tab" onclick="switchSlotTab(${idx}, 'text')">Paste Text</button>
+                </div>
+                <div class="jd-panel active" id="slot-url-${idx}">
+                    <input type="text" id="job-url-${idx}" placeholder="https://linkedin.com/jobs/view/...">
+                </div>
+                <div class="jd-panel" id="slot-text-${idx}">
+                    <textarea id="job-desc-${idx}" placeholder="Paste the full job description..." style="min-height:80px"></textarea>
+                </div>
+            `;
+            container.appendChild(slot);
+        }
+
+        function removeJobSlot(idx) {
+            const slot = document.getElementById('job-slot-' + idx);
+            if (slot) slot.remove();
+            renumberSlots();
+        }
+
+        function renumberSlots() {
+            const slots = document.getElementById('job-slots').children;
+            for (let i = 0; i < slots.length; i++) {
+                const num = slots[i].querySelector('.job-slot-number');
+                if (num) num.textContent = i + 1;
+            }
+        }
+
+        function switchSlotTab(idx, tab) {
+            const slot = document.getElementById('job-slot-' + idx);
+            if (!slot) return;
+            slot.querySelectorAll('.input-tab').forEach(t => t.classList.remove('active'));
+            slot.querySelectorAll('.jd-panel').forEach(p => p.classList.remove('active'));
+            if (tab === 'url') {
+                slot.querySelectorAll('.input-tab')[0].classList.add('active');
+                document.getElementById('slot-url-' + idx).classList.add('active');
+            } else {
+                slot.querySelectorAll('.input-tab')[1].classList.add('active');
+                document.getElementById('slot-text-' + idx).classList.add('active');
+            }
+        }
+
+        /* ===== Compare: run ===== */
+        let compareTimerInterval = null;
+
+        function startCompareTimer() {
+            const start = Date.now();
+            const el = document.getElementById('compare-progress-elapsed');
+            compareTimerInterval = setInterval(() => {
+                const s = Math.floor((Date.now() - start) / 1000);
+                el.textContent = `Elapsed: ${s}s`;
+            }, 1000);
+        }
+
+        function stopCompareTimer() {
+            if (compareTimerInterval) {
+                clearInterval(compareTimerInterval);
+                compareTimerInterval = null;
+            }
+        }
+
+        async function runCompare() {
+            const resumeText = document.getElementById('compare-resume-text').value;
+            const resumeFile = document.getElementById('compare-resume-file').files[0];
+
+            if (!resumeText.trim() && !resumeFile) {
+                showToast('Please provide a resume (PDF or text).');
+                return;
+            }
+
+            const slots = document.getElementById('job-slots').children;
+            if (!slots.length) {
+                showToast('Add at least one job to compare.');
+                return;
+            }
+
+            const jobs = [];
+            for (const slot of slots) {
+                const id = slot.id.replace('job-slot-', '');
+                const title = document.getElementById('job-title-' + id)?.value.trim();
+                if (!title) {
+                    showToast('Every job needs a title.');
+                    return;
+                }
+                const urlPanel = document.getElementById('slot-url-' + id);
+                const isUrl = urlPanel && urlPanel.classList.contains('active');
+                const url = document.getElementById('job-url-' + id)?.value.trim() || null;
+                const desc = document.getElementById('job-desc-' + id)?.value.trim() || null;
+
+                if (isUrl && !url) {
+                    showToast('Provide a URL for "' + title + '" or switch to text.');
+                    return;
+                }
+                if (!isUrl && (!desc || desc.length < 10)) {
+                    showToast('Provide a description (min 10 chars) for "' + title + '".');
+                    return;
+                }
+
+                jobs.push({
+                    title: title,
+                    url: isUrl ? url : null,
+                    description: isUrl ? null : desc,
+                });
+            }
+
+            const form = new FormData();
+            form.append('job_descriptions', JSON.stringify(jobs));
+            if (resumeFile) form.append('resume_file', resumeFile);
+            else form.append('resume_text', resumeText);
+
+            const btn = document.getElementById('compare-btn');
+            btn.disabled = true;
+
+            const progressPanel = document.getElementById('compare-progress-panel');
+            const stepsList = document.getElementById('compare-progress-steps');
+            stepsList.innerHTML = '';
+            progressPanel.classList.add('active');
+            document.getElementById('compare-results').style.display = 'none';
+            startCompareTimer();
+
+            try {
+                const res = await fetch('/compare/stream', { method: 'POST', body: form });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || `Request failed (${res.status})`);
+                }
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+
+                    for (const line of lines) {
+                        if (!line.startsWith('data: ')) continue;
+                        const jsonStr = line.slice(6);
+                        if (!jsonStr) continue;
+                        try {
+                            const event = JSON.parse(jsonStr);
+                            if (event.type === 'progress') {
+                                const list = document.getElementById('compare-progress-steps');
+                                const li = document.createElement('li');
+                                li.className = 'progress-step';
+                                li.innerHTML = `<span class="step-dot"></span>${esc(event.step)}`;
+                                list.appendChild(li);
+                                list.scrollTop = list.scrollHeight;
+                            } else if (event.type === 'result') {
+                                stopCompareTimer();
+                                progressPanel.classList.remove('active');
+                                renderCompareResults(event.data);
+                                loadCompareHistory();
+                            } else if (event.type === 'error') {
+                                throw new Error(event.message);
+                            }
+                        } catch (parseErr) {
+                            if (parseErr.message && !parseErr.message.includes('JSON')) throw parseErr;
+                        }
+                    }
+                }
+            } catch (e) {
+                showToast(e.message);
+                stopCompareTimer();
+                progressPanel.classList.remove('active');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        /* ===== Compare: render results ===== */
+        function renderCompareResults(data) {
+            const r = document.getElementById('compare-results');
+            const jobsHtml = data.jobs.map((job, i) => {
+                const cls = scoreClass(job.overall_score);
+                if (job.error) {
+                    return `
+                        <div class="compare-rank-card">
+                            <div class="compare-rank">${i + 1}</div>
+                            <div class="compare-score-badge low">--</div>
+                            <div class="compare-job-info">
+                                <div class="compare-job-title">${esc(job.job_title)}</div>
+                                <div class="compare-error">Error: ${esc(job.error)}</div>
+                            </div>
+                        </div>`;
+                }
+                const titleHtml = job.job_url
+                    ? `<a href="${esc(job.job_url)}" target="_blank">${esc(job.job_title)}</a>`
+                    : esc(job.job_title);
+                return `
+                    <div class="compare-rank-card">
+                        <div class="compare-rank">#${i + 1}</div>
+                        <div class="compare-score-badge ${cls}">${job.overall_score}</div>
+                        <div class="compare-job-info">
+                            <div class="compare-job-title">${titleHtml}</div>
+                            <div class="compare-job-summary">${esc(job.summary)}</div>
+                            <div class="compare-tags">
+                                ${job.top_strengths.map(s => `<span class="tag strength">${esc(s)}</span>`).join('')}
+                                ${job.top_gaps.map(s => `<span class="tag gap">${esc(s)}</span>`).join('')}
+                            </div>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            r.innerHTML = `
+                <div class="card" style="padding:0; overflow:hidden;">
+                    <div class="section-title" style="padding:1.25rem 1.5rem 0.75rem; margin-bottom:0; border-bottom:none;">
+                        Ranked Results - ${data.jobs.length} jobs compared
+                    </div>
+                    ${jobsHtml}
+                </div>`;
+            r.style.display = 'block';
+            r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        /* ===== Compare: history ===== */
+        async function loadCompareHistory() {
+            try {
+                const res = await fetch('/comparisons');
+                const items = await res.json();
+                const section = document.getElementById('compare-history-section');
+                const list = document.getElementById('compare-history-list');
+
+                if (!items.length) { section.style.display = 'none'; return; }
+
+                section.style.display = 'block';
+                list.innerHTML = items.map(item => {
+                    const cls = scoreClass(item.top_score);
+                    return `
+                        <div class="history-item" onclick="loadComparison('${item.id}')">
+                            <div class="history-score ${cls}">${item.top_score}</div>
+                            <div class="history-info">
+                                <div class="history-summary">${esc(item.resume_summary)} (${item.job_count} jobs)</div>
+                                <div class="history-time">${new Date(item.timestamp).toLocaleString()}</div>
+                            </div>
+                        </div>`;
+                }).join('');
+            } catch (e) {}
+        }
+
+        async function loadComparison(id) {
+            try {
+                const res = await fetch('/comparisons/' + id);
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                renderCompareResults(data);
+            } catch (e) {
+                showToast('Failed to load comparison');
+            }
+        }
+    </script>
+</body>
+</html>
